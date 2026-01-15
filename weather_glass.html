@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Liquid Glass Weather</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        body {
+            background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            text-align: center;
+            color: white;
+            width: 80%;
+            max-width: 800px;
+        }
+
+        h1 { font-weight: 200; font-size: 3rem; margin-top: 0; }
+
+        button {
+            background: rgba(255, 255, 255, 0.3);
+            border: 1px solid white;
+            color: white;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.5);
+            transform: scale(1.05);
+        }
+
+        .chart-div {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="glass-card">
+    <h1>The Weather</h1>
+    <button id="getWeatherButton" onclick="getWeather()">Check Atmosphere</button>
+    <h2 id="weatherText">Click to sync with the sky</h2>
+    
+    <div class="chart-div">
+        <canvas id="temperatureChart"></canvas>
+    </div>
+</div>
+
+<script>
+let myChart = null;
+
+function createQuery(obj) {
+    let query_string = "";
+    for (let [key, value] of Object.entries(obj)) {
+        query_string += `${key}=${value}&`;
+    }
+    return query_string.substring(0, query_string.length - 1);
+}
+
+async function getWeatherData(){
+    const weatherParams = {
+        latitude: 49.2760,
+        longitude: -123.1015,
+        hourly: "temperature_2m,rain",
+        current: "temperature_2m,rain",
+        timezone: "America%2FLos_Angeles",
+        forecast_days: 1
+    };
+    
+    const weatherUrl = "https://api.open-meteo.com/v1/forecast?" + createQuery(weatherParams);
+    const returnedData = await fetch(weatherUrl);
+    return await returnedData.json();
+}
+
+function setWeatherText(temperature, rain) {
+    let temperatureText = temperature >= 30 ? "It is hot outside." : "It is cool outside.";
+    let rainText = rain > 0 ? "It is raining." : "It is not raining.";
+    document.getElementById("weatherText").innerHTML = temperatureText + " " + rainText;
+}
+
+async function getWeather() {
+    const weatherData = await getWeatherData();
+    setWeatherText(weatherData.current.temperature_2m, weatherData.current.rain);
+    
+    const temps = weatherData.hourly.temperature_2m;
+    const betterLabels = weatherData.hourly.time.map(label => label.substring(11));
+
+    // Fix for Chart.js "Canvas in use" error
+    if (myChart) { myChart.destroy(); }
+
+    const ctx = document.getElementById("temperatureChart").getContext("2d");
+    myChart = new Chart(ctx, {
+        type: "line",
+        data: {
+            labels : betterLabels,
+            datasets: [{
+                data: temps,
+                label: "Temp (°C)",
+                borderColor: "white",
+                backgroundColor: "rgba(255, 255, 255, 0.2)",
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            plugins: { legend: { labels: { color: 'white' } } },
+            scales: {
+                x: { ticks: { color: "white" } },
+                y: { ticks: { color: "white" } }
+            }
+        }
+    });
+}
+</script>
+
+</body>
+</html>
